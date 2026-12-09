@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Party — Host</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap { max-width: 1240px; margin: 0 auto; padding: clamp(16px, 3vw, 36px) max(4vw, 16px); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+.logo { display: flex; align-items: center; gap: 10px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 26px; }
+.logo .avatar { width: 44px; height: 44px; }
+.logo b { color: var(--sun); }
+</style>
+</head>
+<body>
+
+<!-- ============ EDITOR ============ -->
+<style>
+#editor .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 18px; }
+.qlist { display: grid; gap: 16px; }
+.qcard { position: relative; }
+.qcard .qtop { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.qnum { font-family: Fredoka, sans-serif; font-weight: 700; background: var(--stage); color: #fff; border-radius: 10px; padding: 4px 12px; }
+.qcard .qtop .sp { flex: 1; }
+.qcard select { width: auto; min-height: 40px; padding: 6px 10px; }
+.iconbtn { min-width: 40px; min-height: 40px; border-radius: 10px; border: 2px solid #d6d9ec; background: #fff; color: var(--ink); font-weight: 800; }
+.iconbtn:hover { border-color: var(--coral); color: var(--coral); }
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.opt { display: flex; align-items: center; gap: 8px; border-radius: 14px; padding: 6px 6px 6px 10px; background: var(--c); }
+.opt.t0 { --c: var(--a0); } .opt.t1 { --c: var(--a1); } .opt.t2 { --c: var(--a2); } .opt.t3 { --c: var(--a3); }
+.opt .shape { width: 22px; height: 22px; color: #fff; flex: none; }
+.opt input[type=text] { border: 0; min-height: 44px; }
+.opt .ok { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; border-radius: 10px; background: rgba(255,255,255,.2); cursor: pointer; }
+.opt .ok input { position: absolute; opacity: 0; pointer-events: none; }
+.opt .ok span { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; display: grid; place-items: center; color: transparent; font-weight: 900; }
+.opt .ok input:checked + span { background: #fff; color: var(--a3); }
+.opt .ok input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+.opt.is-correct { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--a3); }
+.edfoot { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+.edfoot .sp { flex: 1; }
+.err { color: var(--sun); font-weight: 800; }
+details.json { margin-top: 18px; color: var(--mist); }
+details.json summary { cursor: pointer; font-weight: 700; }
+details.json textarea { min-height: 160px; font-family: ui-monospace, monospace; font-size: 13px; margin: 10px 0; }
+@media (max-width: 640px) { .opts { grid-template-columns: minmax(0, 1fr); } #editor .head { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main id="editor" class="wrap">
+  <div class="bar">
+    <div class="logo"><span class="avatar" id="logoAv"></span>Quiz <b>Party</b></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn ghost small" id="sampleBtn" type="button">Load sample quiz</button>
+      <button class="btn ghost small" id="clearBtn" type="button">Start blank</button>
+    </div>
+  </div>
+  <div class="head">
+    <div class="field">
+      <label for="title" class="muted">Quiz title</label>
+      <input type="text" id="title" maxlength="80" placeholder="Friday night quiz">
+    </div>
+    <p class="muted" id="qcount"></p>
+  </div>
+  <div class="qlist" id="qlist"></div>
+  <div class="edfoot">
+    <button class="btn ghost" id="addQ" type="button">+ Add question</button>
+    <span class="sp"></span>
+    <span class="err" id="edErr" role="alert"></span>
+    <button class="btn big coral" id="createBtn" type="button">Create game &amp; QR code</button>
+  </div>
+  <details class="json">
+    <summary>Import / export quiz as JSON</summary>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn small" id="exportBtn" type="button">Show current quiz</button>
+      <button class="btn small ghost" id="copyBtn" type="button">Copy</button>
+      <button class="btn small ghost" id="importBtn" type="button">Import from box</button>
+    </div>
+  </details>
+</main>
+
+<!-- ============ LOBBY ============ -->
+<style>
+#lobby .grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.qrbox { text-align: center; }
+.qrbox img { width: 100%; max-width: 360px; aspect-ratio: 1; display: block; margin: 0 auto 14px; border-radius: 12px; }
+.pin { font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(44px, 6vw, 68px); letter-spacing: .06em; line-height: 1; color: var(--stage); }
+.joinurl { font-size: 14px; color: #5a5f86; word-break: break-all; margin-top: 8px; }
+.lobbyhead { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 16px; }
+.count { font-family: Fredoka, sans-serif; font-size: 22px; background: rgba(255,255,255,.1); border-radius: 999px; padding: 6px 18px; }
+.crowd { display: flex; flex-wrap: wrap; gap: 14px; min-height: 240px; align-content: flex-start; }
+.pl { position: relative; display: grid; justify-items: center; gap: 4px; width: 104px; text-align: center; }
+.pl .avatar { width: 80px; height: 80px; animation: bob 2.4s ease-in-out infinite; }
+.pl:nth-child(3n) .avatar { animation-delay: -.8s; } .pl:nth-child(3n+1) .avatar { animation-delay: -1.6s; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.pl .nm { font-weight: 800; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl.off { opacity: .45; }
+.pl .kick { position: absolute; top: -4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--coral); color: #fff; font-weight: 900; opacity: 0; }
+.pl:hover .kick, .pl .kick:focus-visible { opacity: 1; }
+.empty { border: 3px dashed rgba(255,255,255,.25); border-radius: var(--r); padding: 40px 20px; text-align: center; width: 100%; color: var(--mist); }
+.empty .avatar { width: 90px; height: 90px; margin: 0 auto 10px; }
+@media (max-width: 820px) { #lobby .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main id="lobby" class="wrap hidden">
+  <div class="bar">
+    <div class="logo"><span class="avatar" id="logoAv2"></span><span id="lobbyTitle">Quiz</span></div>
+    <button class="btn big" id="startBtn" type="button" disabled>Start game ▸</button>
+  </div>
+  <div class="grid">
+    <div class="panel qrbox">
+      <img id="qrImg" alt="QR code to join the game">
+      <p style="font-weight:800">Scan to join — or enter game PIN</p>
+      <div class="pin" id="pinTxt"></div>
+      <p class="joinurl" id="joinUrl"></p>
+    </div>
+    <div>
+      <div class="lobbyhead">
+        <h2>Who's playing?</h2>
+        <span class="count" id="pcount">0 players</span>
+      </div>
+      <div class="crowd" id="crowd"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ GAME ============ -->
+<style>
+#game .grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.gtop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.qbadge { font-family: Fredoka, sans-serif; font-size: 20px; background: rgba(255,255,255,.12); border-radius: 999px; padding: 6px 16px; }
+.gtop .sp { flex: 1; }
+.answered { font-weight: 800; font-size: 18px; }
+.timer { position: relative; width: 84px; height: 84px; flex: none; }
+.timer svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer .n { position: absolute; inset: 0; display: grid; place-items: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px; }
+.qtext { background: var(--paper); color: var(--ink); border-radius: var(--r); padding: clamp(22px, 4vw, 44px); font-family: Fredoka, sans-serif; font-weight: 600; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.15; text-align: center; min-height: 170px; display: grid; place-items: center; text-wrap: balance; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.tiles .tile { min-height: 96px; font-size: clamp(18px, 2.2vw, 26px); position: relative; overflow: hidden; }
+.tiles .tile .txt { flex: 1; position: relative; }
+.tiles .tile .cnt { position: relative; font-family: Fredoka, sans-serif; font-size: 28px; }
+.tiles .tile .fill { position: absolute; inset: 0 auto 0 0; background: rgba(255,255,255,.18); width: 0; transition: width .8s ease-out; }
+.tiles.revealed .tile.wrong { opacity: .32; filter: saturate(.4); }
+.tiles.revealed .tile.right { box-shadow: 0 0 0 5px #fff, 0 0 0 10px var(--a3); }
+.tiles .tile .check { display: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--a3); place-items: center; font-weight: 900; position: relative; }
+.tiles.revealed .tile.right .check { display: grid; }
+.ctrl { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.rail { background: rgba(11, 22, 64, .7); border-radius: var(--r); padding: 18px; }
+.rail h3 { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+.rail h3 small { font-family: Nunito, sans-serif; font-weight: 700; font-size: 13px; color: var(--mist); }
+.lb { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lb li { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: rgba(255,255,255,.07); border-radius: 12px; padding: 6px 10px; }
+.lb li:first-child { background: var(--sun); color: var(--ink); }
+.lb .rk { font-family: Fredoka, sans-serif; font-weight: 700; text-align: center; }
+.lb .avatar { width: 40px; height: 40px; }
+.lb .nm { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb .sc { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.15; }
+.lb .sc b { font-family: Fredoka, sans-serif; font-size: 18px; }
+.lb .sc small { display: block; font-size: 12px; opacity: .75; }
+@media (max-width: 900px) { #game .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main id="game" class="wrap hidden">
+  <div class="gtop">
+    <span class="qbadge" id="qbadge">Question 1 / 10</span>
+    <span class="sp"></span>
+    <span class="answered" id="answered">0 / 0 answered</span>
+    <div class="timer" id="timer">
+      <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" stroke="rgba(255,255,255,.15)" stroke-width="8" fill="none"/><circle id="timerArc" cx="42" cy="42" r="36" stroke="#ffd23f" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="0"/></svg>
+      <span class="n" id="timerN">20</span>
+    </div>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="qtext" id="qtext"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="ctrl">
+        <button class="btn ghost" id="revealBtn" type="button">Show answer now</button>
+        <button class="btn big hidden" id="nextBtn" type="button">Next question ▸</button>
+      </div>
+    </div>
+    <aside class="rail">
+      <h3>Live leaderboard <small>correct · points</small></h3>
+      <ol class="lb" id="lb"></ol>
+    </aside>
+  </div>
+</main>
+
+<!-- ============ FINAL ============ -->
+<style>
+#final { text-align: center; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); justify-content: center; align-items: end; gap: 14px; margin: 30px auto 10px; }
+.pod { display: grid; justify-items: center; gap: 8px; }
+.pod .avatar { width: 110px; height: 110px; }
+.pod .nm { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod .block { width: 100%; border-radius: 16px 16px 0 0; display: grid; place-items: center; align-content: center; font-family: Fredoka, sans-serif; color: var(--ink); padding: 10px; }
+.pod .block .place { font-size: 48px; font-weight: 700; line-height: 1; }
+.pod .block small { font-family: Nunito, sans-serif; font-weight: 800; font-size: 14px; }
+.pod.p1 { order: 2; } .pod.p1 .block { height: 200px; background: var(--sun); } .pod.p1 .avatar { width: 140px; height: 140px; }
+.pod.p2 { order: 1; } .pod.p2 .block { height: 150px; background: #dfe6ff; }
+.pod.p3 { order: 3; } .pod.p3 .block { height: 110px; background: #ffb38a; }
+.crown { width: 54px; height: 34px; margin-bottom: -10px; }
+#final .lb { max-width: 560px; margin: 26px auto; text-align: left; }
+@media (max-width: 560px) { .pod .avatar { width: 70px; height: 70px; } .pod.p1 .avatar { width: 90px; height: 90px; } .pod .nm { font-size: 16px; } }
+</style>
+<main id="final" class="wrap hidden">
+  <p class="muted" id="finalTitle"></p>
+  <h1>And the winner is…</h1>
+  <div class="podium" id="podium"></div>
+  <ol class="lb" id="finalLb"></ol>
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+    <button class="btn" id="againBtn" type="button">Play again (same players)</button>
+    <button class="btn ghost" id="newBtn" type="button">New quiz</button>
+  </div>
+</main>
+
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="avatar.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const socket = io();
+let host = null;           // {code, hostKey}
+let players = [];
+let timerRaf = 0;
+let current = null;
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  sget(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
+  sset(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200); }
+function show(view) { for (const v of ['editor', 'lobby', 'game', 'final']) $(v).classList.toggle('hidden', v !== view); window.scrollTo(0, 0); }
+$('logoAv').innerHTML = Avatar.svg({ c: 2, s: 0, e: 0, m: 1, h: 5 });
+$('logoAv2').innerHTML = Avatar.svg({ c: 2, s: 0, e: 0, m: 1, h: 5 });
+
+// ---------------- editor ----------------
+const SAMPLE = {
+  title: 'General knowledge warm-up',
+  questions: [
+    { text: 'Which planet is known as the Red Planet?', options: ['Venus', 'Mars', 'Jupiter', 'Mercury'], correct: 1, time: 20 },
+    { text: 'How many legs does a spider have?', options: ['6', '8', '10', '12'], correct: 1, time: 15 },
+    { text: 'What is the largest ocean on Earth?', options: ['Atlantic', 'Indian', 'Arctic', 'Pacific'], correct: 3, time: 20 },
+    { text: 'Which gas do plants take in from the air?', options: ['Oxygen', 'Nitrogen', 'Carbon dioxide', 'Helium'], correct: 2, time: 20 },
+    { text: 'What is the capital of Japan?', options: ['Seoul', 'Beijing', 'Bangkok', 'Tokyo'], correct: 3, time: 15 },
+    { text: 'How many minutes are in one day?', options: ['1,240', '1,440', '1,640', '2,400'], correct: 1, time: 25 },
+    { text: 'Which is the largest mammal?', options: ['African elephant', 'Giraffe', 'Blue whale', 'Hippo'], correct: 2, time: 20 },
+    { text: 'What is the highest mountain in the world?', options: ['K2', 'Kilimanjaro', 'Elbrus', 'Everest'], correct: 3, time: 20 },
+    { text: 'How many sides does a hexagon have?', options: ['5', '6', '7', '8'], correct: 1, time: 15 },
+    { text: 'Which colour do you get by mixing blue and yellow?', options: ['Green', 'Purple', 'Orange', 'Brown'], correct: 0, time: 15 },
+  ],
+};
+const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: 0, time: 20 });
+let quiz = store.get('qp_draft') || JSON.parse(JSON.stringify(SAMPLE));
+const TIMES = [10, 15, 20, 25, 30, 45, 60, 90];
+
+function save() { store.set('qp_draft', quiz); $('qcount').textContent = `${quiz.questions.length} question${quiz.questions.length === 1 ? '' : 's'}`; }
+
+function renderEditor() {
+  $('title').value = quiz.title || '';
+  $('qlist').innerHTML = quiz.questions.map((q, i) => `
+    <section class="panel qcard" data-i="${i}">
+      <div class="qtop">
+        <span class="qnum">Q${i + 1}</span>
+        <span class="sp"></span>
+        <label class="muted" style="color:#5a5f86;font-weight:700;font-size:14px" for="time${i}">Time</label>
+        <select id="time${i}" data-f="time">${TIMES.map(t => `<option value="${t}"${t === q.time ? ' selected' : ''}>${t} s</option>`).join('')}</select>
+        <button class="iconbtn" type="button" data-act="up" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button class="iconbtn" type="button" data-act="down" aria-label="Move down"${i === quiz.questions.length - 1 ? ' disabled' : ''}>↓</button>
+        <button class="iconbtn" type="button" data-act="dup" aria-label="Duplicate">⧉</button>
+        <button class="iconbtn" type="button" data-act="del" aria-label="Delete question">✕</button>
+      </div>
+      <input type="text" data-f="text" maxlength="240" placeholder="Type your question…" value="${esc(q.text)}" aria-label="Question ${i + 1}">
+      <div class="opts">
+        ${q.options.map((o, j) => `
+          <div class="opt t${j}${q.correct === j ? ' is-correct' : ''}">
+            <span class="shape">${SHAPES[j]}</span>
+            <input type="text" data-o="${j}" maxlength="100" placeholder="Answer ${j + 1}" value="${esc(o)}" aria-label="Answer ${j + 1}">
+            <label class="ok" title="Mark as correct"><input type="radio" name="c${i}" value="${j}"${q.correct === j ? ' checked' : ''} aria-label="Answer ${j + 1} is correct"><span>✓</span></label>
+          </div>`).join('')}
+      </div>
+    </section>`).join('');
+  save();
+}
+
+$('title').addEventListener('input', e => { quiz.title = e.target.value; save(); });
+$('qlist').addEventListener('input', e => {
+  const card = e.target.closest('.qcard'); if (!card) return;
+  const q = quiz.questions[+card.dataset.i];
+  if (e.target.dataset.f === 'text') q.text = e.target.value;
+  else if (e.target.dataset.o != null) q.options[+e.target.dataset.o] = e.target.value;
+  save();
+});
+$('qlist').addEventListener('change', e => {
+  const card = e.target.closest('.qcard'); if (!card) return;
+  const q = quiz.questions[+card.dataset.i];
+  if (e.target.type === 'radio') {
+    q.correct = +e.target.value;
+    card.querySelectorAll('.opt').forEach((o, j) => o.classList.toggle('is-correct', j === q.correct));
+  }
+  if (e.target.dataset.f === 'time') q.time = +e.target.value;
+  save();
+});
+$('qlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const i = +b.closest('.qcard').dataset.i, qs = quiz.questions;
+  if (b.dataset.act === 'del') { if (qs.length === 1) return toast('A quiz needs at least one question.'); qs.splice(i, 1); }
+  if (b.dataset.act === 'dup') qs.splice(i + 1, 0, JSON.parse(JSON.stringify(qs[i])));
+  if (b.dataset.act === 'up' && i > 0) [qs[i - 1], qs[i]] = [qs[i], qs[i - 1]];
+  if (b.dataset.act === 'down' && i < qs.length - 1) [qs[i + 1], qs[i]] = [qs[i], qs[i + 1]];
+  renderEditor();
+});
+$('addQ').addEventListener('click', () => {
+  quiz.questions.push(blankQ()); renderEditor();
+  const cards = document.querySelectorAll('.qcard');
+  cards[cards.length - 1].querySelector('[data-f=text]').focus();
+});
+$('sampleBtn').addEventListener('click', () => { quiz = JSON.parse(JSON.stringify(SAMPLE)); renderEditor(); toast('Sample quiz loaded'); });
+$('clearBtn').addEventListener('click', () => { quiz = { title: '', questions: [blankQ()] }; renderEditor(); });
+$('exportBtn').addEventListener('click', () => { $('jsonBox').value = JSON.stringify(quiz, null, 2); });
+$('copyBtn').addEventListener('click', async () => {
+  if (!$('jsonBox').value) $('jsonBox').value = JSON.stringify(quiz, null, 2);
+  try { await navigator.clipboard.writeText($('jsonBox').value); toast('Copied!'); } catch { $('jsonBox').select(); toast('Press Ctrl+C to copy'); }
+});
+$('importBtn').addEventListener('click', () => {
+  try {
+    const q = JSON.parse($('jsonBox').value);
+    if (!Array.isArray(q.questions)) throw 0;
+    quiz = { title: String(q.title || ''), questions: q.questions.map(x => ({ text: String(x.text || ''), options: [0, 1, 2, 3].map(j => String((x.options || [])[j] || '')), correct: Math.min(3, Math.max(0, x.correct | 0)), time: TIMES.includes(+x.time) ? +x.time : 20 })) };
+    renderEditor(); toast('Quiz imported');
+  } catch { toast('That JSON doesn’t look like a quiz.'); }
+});
+
+$('createBtn').addEventListener('click', () => {
+  $('edErr').textContent = '';
+  const bad = quiz.questions.findIndex(q => !q.text.trim() || q.options.some(o => !o.trim()));
+  if (bad >= 0) {
+    $('edErr').textContent = `Question ${bad + 1} isn’t finished.`;
+    document.querySelectorAll('.qcard')[bad].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  $('createBtn').disabled = true;
+  socket.emit('host:create', { quiz, origin: location.origin }, res => {
+    $('createBtn').disabled = false;
+    if (res.error) { $('edErr').textContent = res.error; return; }
+    enterLobby(res);
+  });
+});
+
+// ---------------- lobby ----------------
+function enterLobby(res) {
+  host = { code: res.code, hostKey: res.hostKey };
+  store.sset('qp_host', host);
+  $('lobbyTitle').textContent = res.title;
+  $('qrImg').src = res.qr;
+  $('pinTxt').textContent = res.code.replace(/(\d{3})(\d{3})/, '$1 $2');
+  $('joinUrl').textContent = res.joinUrl;
+  current = { total: res.total, title: res.title };
+  renderCrowd();
+  show('lobby');
+}
+
+function renderCrowd() {
+  const n = players.length;
+  $('pcount').textContent = `${n} player${n === 1 ? '' : 's'}`;
+  $('startBtn').disabled = n === 0;
+  $('crowd').innerHTML = n === 0
+    ? `<div class="empty"><div class="avatar">${Avatar.svg({ c: 5, s: 2, e: 2, m: 0, h: 0 })}</div>Waiting for players to scan the QR code…</div>`
+    : players.map(p => `<div class="pl pop${p.online ? '' : ' off'}"><button class="kick" type="button" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button><span class="avatar">${Avatar.svg(p.avatar)}</span><span class="nm">${esc(p.name)}</span></div>`).join('');
+}
+$('crowd').addEventListener('click', e => {
+  const b = e.target.closest('[data-kick]');
+  if (b && host) socket.emit('host:kick', { ...host, playerId: b.dataset.kick });
+});
+$('startBtn').addEventListener('click', () => host && socket.emit('host:start', host));
+
+// ---------------- game ----------------
+function renderLb(el, list, limit) {
+  el.innerHTML = list.slice(0, limit).map((p, i) => `
+    <li><span class="rk">${i + 1}</span><span class="avatar">${Avatar.svg(p.avatar)}</span><span class="nm">${esc(p.name)}</span>
+    <span class="sc"><b>${p.correct}</b> ✓<small>${p.score.toLocaleString()} pts</small></span></li>`).join('')
+    || '<li style="grid-template-columns:1fr;background:none" class="muted">No players yet</li>';
+}
+
+function runTimer(remaining, time) {
+  cancelAnimationFrame(timerRaf);
+  const end = performance.now() + remaining;
+  const arc = $('timerArc'), C = 226.2;
+  const tick = () => {
+    const left = Math.max(0, end - performance.now());
+    $('timerN').textContent = Math.ceil(left / 1000);
+    arc.setAttribute('stroke-dashoffset', String(C * (1 - left / (time * 1000))));
+    arc.setAttribute('stroke', left < 5000 ? '#ff5d73' : '#ffd23f');
+    if (left > 0) timerRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function renderQuestion(q, revealed) {
+  $('qbadge').textContent = `Question ${q.index + 1} / ${q.total}`;
+  $('qtext').textContent = q.text;
+  $('tiles').className = 'tiles' + (revealed ? ' revealed' : '');
+  const total = revealed ? Math.max(1, revealed.counts.reduce((a, b) => a + b, 0)) : 1;
+  $('tiles').innerHTML = q.options.map((o, j) => `
+    <div class="tile t${j}${revealed ? (j === revealed.correct ? ' right' : ' wrong') : ''}">
+      <span class="fill" data-w="${revealed ? Math.round(100 * revealed.counts[j] / total) : 0}"></span>
+      <span class="shape">${SHAPES[j]}</span><span class="txt">${esc(o)}</span>
+      ${revealed ? `<span class="cnt">${revealed.counts[j]}</span><span class="check">✓</span>` : ''}
+    </div>`).join('');
+  requestAnimationFrame(() => document.querySelectorAll('#tiles .fill').forEach(f => { f.style.width = f.dataset.w + '%'; }));
+  $('revealBtn').classList.toggle('hidden', !!revealed);
+  $('nextBtn').classList.toggle('hidden', !revealed);
+  $('nextBtn').textContent = revealed && q.index + 1 >= q.total ? 'Show winners 🏆' : 'Next question ▸';
+  $('timer').style.visibility = revealed ? 'hidden' : 'visible';
+}
+
+socket.on('players', list => {
+  players = list;
+  if (!$('lobby').classList.contains('hidden')) renderCrowd();
+  renderLb($('lb'), list, 10);
+});
+socket.on('question', q => {
+  show('game');
+  renderQuestion(q, null);
+  runTimer(q.remaining, q.time);
+  $('answered').textContent = `${q.answered || 0} / ${players.length} answered`;
+});
+socket.on('progress', p => {
+  // leaderboard refreshes on reveal, so it doesn't give away who was right
+  $('answered').textContent = `${p.answered} / ${p.total} answered`;
+});
+socket.on('reveal', r => {
+  show('game');
+  cancelAnimationFrame(timerRaf);
+  renderQuestion(r, r);
+  renderLb($('lb'), r.leaderboard, 10);
+  const n = r.counts[r.correct];
+  $('answered').textContent = `${n} got it right`;
+});
+$('revealBtn').addEventListener('click', () => host && socket.emit('host:reveal', host));
+$('nextBtn').addEventListener('click', () => host && socket.emit('host:next', host));
+
+// ---------------- final ----------------
+const CROWN = '<svg class="crown" viewBox="0 0 54 34"><path d="M4 30 2 8l14 10L27 2l11 16L52 8l-2 22z" fill="#ffd23f" stroke="#1b1640" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+socket.on('finished', f => {
+  cancelAnimationFrame(timerRaf);
+  $('finalTitle').textContent = f.title;
+  const total = current ? current.total : '';
+  $('podium').innerHTML = f.leaderboard.slice(0, 3).map((p, i) => `
+    <div class="pod p${i + 1} pop" style="animation-delay:${(2 - i) * 0.35}s">
+      ${i === 0 ? CROWN : ''}
+      <span class="avatar">${Avatar.svg(p.avatar)}</span>
+      <span class="nm">${esc(p.name)}</span>
+      <div class="block"><span class="place">${i + 1}</span><small>${p.correct}${total ? ' / ' + total : ''} correct</small><small>${p.score.toLocaleString()} pts</small></div>
+    </div>`).join('') || '<p class="muted">Nobody played this time.</p>';
+  renderLb($('finalLb'), f.leaderboard, 100);
+  show('final');
+});
+$('againBtn').addEventListener('click', () => host && socket.emit('host:restart', host));
+socket.on('lobby', () => { renderCrowd(); show('lobby'); });
+$('newBtn').addEventListener('click', () => { store.sset('qp_host', null); host = null; players = []; show('editor'); });
+
+// ---------------- reconnect ----------------
+socket.on('connect', () => {
+  const saved = host || store.sget('qp_host');
+  if (!saved) return;
+  socket.emit('host:resume', saved, res => {
+    if (res.error) { store.sset('qp_host', null); host = null; show('editor'); return; }
+    enterLobby(res);
+    // server sends question / reveal / finished after this if the game is running
+  });
+});
+
+renderEditor();
+show('editor');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#13235b">
+<title>Quiz Party — Join</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+body { min-height: 100dvh; }
+.screen { min-height: 100dvh; display: flex; flex-direction: column; padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+.center { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; gap: 14px; }
+.top { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.top .avatar { width: 44px; height: 44px; }
+.top .nm { font-weight: 800; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .pts { font-family: Fredoka, sans-serif; font-weight: 600; background: rgba(255,255,255,.12); padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- JOIN -->
+<style>
+#join .brand { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px; text-align: center; margin: 6px 0 14px; }
+#join .brand b { color: var(--sun); }
+.avpick { display: grid; justify-items: center; gap: 10px; margin-bottom: 18px; }
+.avpick .avatar { width: 150px; height: 150px; }
+.avpick .row { display: flex; gap: 10px; }
+#join form { display: grid; gap: 14px; }
+#joinErr { color: var(--coral); font-weight: 800; min-height: 1.5em; text-align: center; }
+.pinin { font-family: Fredoka, sans-serif; font-size: 26px !important; letter-spacing: .15em; text-align: center; }
+</style>
+<div id="join" class="screen">
+  <div class="brand">Quiz <b>Party</b></div>
+  <div class="panel">
+    <div class="avpick">
+      <div class="avatar pop" id="myAv"></div>
+      <div class="row">
+        <button class="btn small" type="button" id="reroll">🎲 New monster</button>
+      </div>
+    </div>
+    <form id="joinForm" autocomplete="off">
+      <div class="field" id="pinField">
+        <label for="pin">Game PIN</label>
+        <input type="text" id="pin" class="pinin" inputmode="numeric" maxlength="7" placeholder="123 456">
+      </div>
+      <div class="field">
+        <label for="nick">Your nickname</label>
+        <input type="text" id="nick" maxlength="16" placeholder="e.g. QuizKing" enterkeyhint="go">
+      </div>
+      <p id="joinErr" role="alert"></p>
+      <button class="btn big coral" type="submit" id="joinBtn">Let's play!</button>
+    </form>
+  </div>
+</div>
+
+<!-- WAITING -->
+<style>
+#wait .avatar.me { width: 170px; height: 170px; animation: bob 2.2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-10px) rotate(-4deg); } }
+.dots::after { content: ''; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.mini { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 320px; }
+.mini .avatar { width: 34px; height: 34px; }
+</style>
+<div id="wait" class="screen hidden">
+  <div class="center">
+    <p class="muted" id="waitTitle"></p>
+    <div class="avatar me" id="waitAv"></div>
+    <h2 id="waitName"></h2>
+    <p style="font-size:20px;font-weight:800">You're in! <span id="waitMsg">Waiting for the host to start</span><span class="dots"></span></p>
+    <div class="mini" id="mini"></div>
+    <p class="muted" id="waitCount"></p>
+  </div>
+</div>
+
+<!-- QUESTION -->
+<style>
+#question .qhead { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; gap: 10px; }
+#question .qn { font-family: Fredoka, sans-serif; font-size: 18px; color: var(--mist); }
+#question .tl { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 26px; min-width: 56px; height: 56px; border-radius: 50%; background: var(--sun); color: var(--ink); display: grid; place-items: center; }
+#question .tl.low { background: var(--coral); color: #fff; }
+#question .qt { background: var(--paper); color: var(--ink); border-radius: var(--r); padding: 18px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: clamp(20px, 5.5vw, 26px); line-height: 1.2; text-align: center; text-wrap: balance; }
+#question .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(120px, 1fr); gap: 12px; margin-top: 14px; }
+#question .tile { flex-direction: column; justify-content: center; align-items: center; text-align: center; font-size: 18px; line-height: 1.2; padding: 12px; gap: 10px; transition: transform .1s; }
+#question .tile:active { transform: scale(.96); }
+#question .tile .shape { width: 40px; height: 40px; }
+#question .grid.locked .tile { pointer-events: none; }
+#question .grid.locked .tile:not(.picked) { opacity: .25; }
+#question .grid.locked .tile.picked { transform: scale(1.03); box-shadow: 0 0 0 4px #fff; }
+#lockMsg { text-align: center; font-family: Fredoka, sans-serif; font-size: 22px; margin-top: 14px; min-height: 1.4em; }
+@media (max-height: 560px) { #question .grid { grid-auto-rows: minmax(84px, 1fr); } }
+</style>
+<div id="question" class="screen hidden">
+  <div class="top"><span class="avatar" id="qAv"></span><span class="nm" id="qName"></span><span class="pts" id="qPts">0 pts</span></div>
+  <div class="qhead"><span class="qn" id="qn"></span><span class="tl" id="tl">20</span></div>
+  <div class="qt" id="qt"></div>
+  <div class="grid" id="answers"></div>
+  <p id="lockMsg"></p>
+</div>
+
+<!-- RESULT -->
+<style>
+#result { transition: background .3s; }
+body.good { background: #1f9e6e; } body.bad { background: #c8323f; }
+#result .big { font-size: clamp(40px, 12vw, 64px); }
+#result .gain { font-family: Fredoka, sans-serif; font-size: 30px; background: rgba(0,0,0,.18); border-radius: 999px; padding: 6px 22px; }
+#result .badge { width: 110px; height: 110px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+#result .badge svg { width: 64px; height: 64px; }
+#result .rank { font-weight: 800; font-size: 20px; }
+</style>
+<div id="result" class="screen hidden">
+  <div class="top"><span class="avatar" id="rAv"></span><span class="nm" id="rName"></span><span class="pts" id="rPts">0 pts</span></div>
+  <div class="center">
+    <div class="badge pop" id="rBadge"></div>
+    <h1 class="big" id="rTitle"></h1>
+    <p class="gain" id="rGain"></p>
+    <p id="rAnswer" style="font-weight:700"></p>
+    <p class="rank" id="rRank"></p>
+    <p style="opacity:.8">Look at the big screen</p>
+  </div>
+</div>
+
+<!-- FINAL -->
+<style>
+#final .avatar.me { width: 160px; height: 160px; }
+#final .place { font-family: Fredoka, sans-serif; font-weight: 700; font-size: clamp(64px, 20vw, 110px); line-height: 1; color: var(--sun); }
+#final .podl { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; width: min(100%, 340px); }
+#final .podl li { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 6px 12px; font-weight: 800; }
+#final .podl .avatar { width: 36px; height: 36px; }
+</style>
+<div id="final" class="screen hidden">
+  <div class="center">
+    <div class="avatar me pop" id="fAv"></div>
+    <p class="place" id="fPlace"></p>
+    <h2 id="fMsg"></h2>
+    <p class="muted" id="fStats"></p>
+    <ol class="podl" id="fPod"></ol>
+  </div>
+</div>
+
+<!-- GONE -->
+<div id="gone" class="screen hidden">
+  <div class="center">
+    <div class="avatar" style="width:140px;height:140px" id="goneAv"></div>
+    <h2 id="goneMsg">You were removed from the game</h2>
+    <button class="btn" type="button" id="goneBtn">Join again</button>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="avatar.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const socket = io();
+const params = new URLSearchParams(location.search);
+let code = (params.get('room') || '').replace(/\D/g, '');
+let me = null;            // {playerId, secret, name, avatar}
+let avatar = Avatar.random();
+let tRaf = 0;
+let answered = false;
+
+const ls = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3000); }
+function show(v) {
+  for (const s of ['join', 'wait', 'question', 'result', 'final', 'gone']) $(s).classList.toggle('hidden', s !== v);
+  if (v !== 'result') document.body.className = '';
+}
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+function setMe() {
+  for (const id of ['qAv', 'rAv']) $(id).innerHTML = Avatar.svg(me.avatar);
+  $('qName').textContent = me.name; $('rName').textContent = me.name;
+}
+
+// ---------- join ----------
+function drawPicker() { $('myAv').innerHTML = Avatar.svg(avatar); $('myAv').classList.remove('pop'); void $('myAv').offsetWidth; $('myAv').classList.add('pop'); }
+$('reroll').addEventListener('click', () => { avatar = Avatar.random(); drawPicker(); });
+if (code) { $('pin').value = code.replace(/(\d{3})(\d{3})/, '$1 $2'); $('pinField').classList.add('hidden'); }
+$('nick').value = ls.get('qp_nick') || '';
+
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const pin = $('pin').value.replace(/\D/g, '');
+  const name = $('nick').value.trim();
+  if (pin.length !== 6) { $('joinErr').textContent = 'Enter the 6-digit PIN from the big screen.'; $('pinField').classList.remove('hidden'); return; }
+  if (!name) { $('joinErr').textContent = 'Pick a nickname.'; $('nick').focus(); return; }
+  $('joinErr').textContent = '';
+  $('joinBtn').disabled = true;
+  socket.emit('player:join', { code: pin, name, avatar }, res => {
+    $('joinBtn').disabled = false;
+    if (res.error) { $('joinErr').textContent = res.error; return; }
+    code = pin;
+    ls.set('qp_nick', name);
+    joined(res);
+    if (res.phase === 'lobby') show('wait');
+  });
+});
+
+function joined(res) {
+  me = { playerId: res.playerId, secret: res.secret, name: res.name, avatar: res.avatar };
+  ls.set('qp_me_' + code, me);
+  setMe();
+  $('waitAv').innerHTML = Avatar.svg(me.avatar);
+  $('waitName').textContent = me.name;
+  $('waitTitle').textContent = res.title;
+}
+
+// ---------- server events ----------
+socket.on('players', list => {
+  $('mini').innerHTML = list.filter(p => !me || p.id !== me.playerId).slice(0, 40).map(p => `<span class="avatar" title="${esc(p.name)}">${Avatar.svg(p.avatar)}</span>`).join('');
+  $('waitCount').textContent = `${list.length} player${list.length === 1 ? '' : 's'} in the room`;
+});
+
+socket.on('question', q => {
+  if (!me) return;
+  answered = false;
+  show('question');
+  $('qn').textContent = `Question ${q.index + 1} of ${q.total}`;
+  $('qt').textContent = q.text;
+  $('lockMsg').textContent = '';
+  $('answers').className = 'grid';
+  $('answers').innerHTML = q.options.map((o, j) => `<button class="tile t${j}" type="button" data-c="${j}"><span class="shape">${SHAPES[j]}</span><span>${esc(o)}</span></button>`).join('');
+  cancelAnimationFrame(tRaf);
+  const end = performance.now() + q.remaining;
+  const tick = () => {
+    const left = Math.max(0, end - performance.now());
+    $('tl').textContent = Math.ceil(left / 1000);
+    $('tl').classList.toggle('low', left < 5000);
+    if (left > 0) tRaf = requestAnimationFrame(tick);
+    else if (!answered) { $('answers').classList.add('locked'); $('lockMsg').textContent = "Time's up!"; }
+  };
+  tick();
+  buzz(40);
+});
+
+function lock(choice) {
+  answered = true;
+  $('answers').classList.add('locked');
+  const b = $('answers').querySelector(`[data-c="${choice}"]`);
+  if (b) b.classList.add('picked');
+  $('lockMsg').textContent = 'Answer locked in!';
+}
+$('answers').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]');
+  if (!b || answered) return;
+  const choice = +b.dataset.c;
+  lock(choice);
+  buzz(20);
+  socket.emit('player:answer', { choice }, res => {
+    if (res && res.error && res.error !== 'Already answered') { $('lockMsg').textContent = res.error; }
+  });
+});
+socket.on('locked', l => lock(l.choice));
+
+const TICK = '<svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" stroke="#1f9e6e" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="#c8323f" stroke-width="3.5" stroke-linecap="round"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="#c8323f" stroke-width="3" fill="none"/><path d="M12 7v5l3 2" stroke="#c8323f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+socket.on('result', r => {
+  if (!me) return;
+  cancelAnimationFrame(tRaf);
+  show('result');
+  document.body.className = r.isCorrect ? 'good' : 'bad';
+  $('rBadge').innerHTML = r.isCorrect ? TICK : r.answered ? CROSS : CLOCK;
+  $('rBadge').classList.remove('pop'); void $('rBadge').offsetWidth; $('rBadge').classList.add('pop');
+  $('rTitle').textContent = r.isCorrect ? 'Correct!' : r.answered ? 'Not quite' : "Time's up";
+  $('rGain').textContent = r.isCorrect ? `+${r.gained} pts` : '+0';
+  $('rAnswer').textContent = r.isCorrect ? '' : `Right answer: ${r.correctOption}`;
+  $('rRank').textContent = `You're #${r.rank} of ${r.players} · ${r.correctTotal} correct`;
+  $('qPts').textContent = $('rPts').textContent = `${r.score.toLocaleString()} pts`;
+  buzz(r.isCorrect ? [30, 60, 30] : 200);
+});
+
+socket.on('finished', f => {
+  if (!me) return;
+  cancelAnimationFrame(tRaf);
+  show('final');
+  $('fAv').innerHTML = Avatar.svg(me.avatar);
+  $('fPlace').textContent = `#${f.rank}`;
+  $('fMsg').textContent = f.rank === 1 ? 'You won! 🏆' : f.rank <= 3 ? 'On the podium!' : 'Great game!';
+  $('fStats').textContent = `${f.correct} of ${f.total} correct · ${f.score.toLocaleString()} pts`;
+  $('fPod').innerHTML = f.podium.map((p, i) => `<li><span>${i + 1}.</span><span class="avatar">${Avatar.svg(p.avatar)}</span><span>${esc(p.name)}</span></li>`).join('');
+});
+
+socket.on('lobby', () => { if (me) { $('qPts').textContent = $('rPts').textContent = '0 pts'; $('waitMsg').textContent = 'New round! Waiting for the host'; show('wait'); } });
+socket.on('kicked', () => { ls.set('qp_me_' + code, null); me = null; $('goneAv').innerHTML = Avatar.svg({ c: 6, s: 2, e: 2, m: 0, h: 0 }); show('gone'); });
+$('goneBtn').addEventListener('click', () => { show('join'); });
+
+// ---------- (re)connect: rejoin automatically after refresh or lost Wi-Fi ----------
+socket.on('connect', () => {
+  const saved = (me && code) ? me : (code && ls.get('qp_me_' + code));
+  if (!saved) return;
+  socket.emit('player:join', { code, playerId: saved.playerId, secret: saved.secret }, res => {
+    if (res.error) { ls.set('qp_me_' + code, null); me = null; show('join'); return; }
+    joined(res);
+    if (res.phase === 'lobby') show('wait');
+  });
+});
+socket.on('disconnect', () => toast('Connection lost — reconnecting…'));
+
+drawPicker();
+show('join');
+}
+</script>
+</body>
+</html>
